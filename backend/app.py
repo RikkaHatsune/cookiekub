@@ -57,10 +57,19 @@ def create_app(test_config: dict | None = None) -> Flask:
             response.headers.setdefault("Cache-Control", "no-store")
         return response
 
+    @app.get("/api/ping")
+    def ping():
+        """Лёгкий ответ без обращения к БД: keep-alive и проверка живости API."""
+        return jsonify(
+            {"app": "cookiekub", "status": "ok", "time": iso(datetime.now(timezone.utc))}
+        )
+
     @app.get("/api/health")
     def health():
         try:
-            get_db().execute("SELECT 1").fetchone()
+            # Читаем настоящую таблицу, а не SELECT 1: Supabase считает активностью
+            # именно пользовательские запросы к данным, и это же прогревает проект.
+            get_db().execute("SELECT 1 FROM products LIMIT 1").fetchone()
             db_ok = True
         except Exception:
             db_ok = False
