@@ -14,12 +14,21 @@
 - **Frontend:** чистые HTML/CSS/JS без сборщика; шрифты Comfortaa/Manrope лежат в репозитории.
 - **Тесты:** pytest (31 тест), Playwright + Edge для e2e и скриншотов.
 - **Деплой:** GitHub Pages (статика) + Vercel (Flask API) + Supabase (PostgreSQL).
+- **Прокси API:** Supabase Edge Function `ckapi` (`docs/edge/ckapi.ts`).
 
 GitHub Pages умеет отдавать только статические файлы, поэтому Python-бэкенд живёт отдельно на
 Vercel, а фронтенд обращается к нему по `apiBase` из `frontend/js/config.js`.
 
+Так как домен `*.vercel.app` в России блокируется, браузер ходит к API через прокси-функцию
+на домене `supabase.co`, который доступен:
+
+```text
+https://pzkpzzfqdayumvvmmapi.supabase.co/functions/v1/ckapi/api/…
+```
+
 - Сайт: <https://rikkahatsune.github.io/cookiekub/>
-- API: <https://cookiekub.vercel.app/api/health>
+- API через прокси: <https://pzkpzzfqdayumvvmmapi.supabase.co/functions/v1/ckapi/api/health>
+- API напрямую (Vercel): <https://cookiekub.vercel.app/api/health>
 - Исходники: <https://github.com/RikkaHatsune/cookiekub>
 
 ## Демо-доступы
@@ -61,7 +70,8 @@ Vercel, а фронтенд обращается к нему по `apiBase` из
 - [Как всё работает: запросы, данные, токены](docs/HOW_IT_WORKS.md)
 - [SQL-дамп схемы](docs/schema.sql)
 
-Кратко: браузер → GitHub Pages (статика) → Flask API на Vercel → PostgreSQL в Supabase.
+Кратко: браузер → GitHub Pages (статика) → прокси Supabase Edge Function → Flask API на Vercel
+→ PostgreSQL в Supabase.
 Гость заказывает без входа, но указывает email; пользователь видит заказы в кабинете.
 Админка защищена ролью на API, а не «скрытой ссылкой».
 
@@ -178,8 +188,9 @@ python scripts/final_screenshots.py
 3. Импортировать репозиторий в Vercel, Root Directory `./`, preset Flask, задать env:
    `DATABASE_URL`, `SECRET_KEY`, `MAINTENANCE_TOKEN`, `CORS_ORIGINS` и остальные из
    [docs/DEPLOY.md](docs/DEPLOY.md).
-4. В `frontend/js/config.js` указать фактический URL API, если он отличается от
-   `https://cookiekub.vercel.app`.
+4. В `frontend/js/config.js` указать фактический адрес API (`PROXY_BASE`), если он отличается от
+   `https://pzkpzzfqdayumvvmmapi.supabase.co/functions/v1/ckapi`; прокси-функция описана в
+   `docs/edge/ckapi.ts` и в `docs/DEPLOY.md`.
 5. Запушить в `main`: workflow `pages.yml` соберёт `frontend/` и опубликует сайт, Vercel
    пересоберёт API.
 

@@ -6,6 +6,7 @@
 |---|---|---|
 | Фронтенд | GitHub Pages | <https://rikkahatsune.github.io/cookiekub/> |
 | API | Vercel (Python/Flask) | <https://cookiekub.vercel.app> |
+| API-прокси (для РФ) | Supabase Edge Function `ckapi` | `https://pzkpzzfqdayumvvmmapi.supabase.co/functions/v1/ckapi` |
 | База | Supabase (PostgreSQL) | `*.supabase.co`, Session pooler |
 | Код | GitHub | <https://github.com/RikkaHatsune/cookiekub> |
 
@@ -137,18 +138,41 @@ https://cookiekub.vercel.app/api/health
 В `frontend/js/config.js`:
 
 ```js
-apiBase: location.hostname.endsWith("github.io")
-  ? "https://cookiekub.vercel.app"
-  : ""
+const PROXY_BASE = "https://pzkpzzfqdayumvvmmapi.supabase.co/functions/v1/ckapi";
 ```
 
-То есть на GitHub Pages запросы идут на Vercel, а локально — на тот же origin.
+На GitHub Pages и на локальном сервере запросы идут на этот адрес, на самом Vercel —
+на тот же origin (там Flask отдаёт и API, и статику).
 
 `CORS_ORIGINS` на Vercel должен содержать **origin** Pages (без пути):
 
 ```text
 https://rikkahatsune.github.io
 ```
+
+### 5.1. Прокси на Supabase Edge Function
+
+Домен `*.vercel.app` в России блокируется, поэтому браузер из РФ не может обратиться
+к API напрямую: сайт открывается, а каталог остаётся пустым. Домен `supabase.co`
+при этом доступен, поэтому между сайтом и Vercel стоит прокси — Supabase Edge Function
+`ckapi` (код: `docs/edge/ckapi.ts`):
+
+```text
+браузер → https://pzkpzzfqdayumvvmmapi.supabase.co/functions/v1/ckapi/api/…
+        → https://cookiekub.vercel.app/api/…
+```
+
+Как развернуть/обновить прокси:
+
+1. Supabase Dashboard → **Edge Functions** → `ckapi` → вкладка **Code**.
+2. Вставить содержимое `docs/edge/ckapi.ts`, нажать **Deploy updates**.
+3. Вкладка **Settings** → тумблер **Verify JWT with legacy secret** — **OFF**
+   (иначе функция требует ключ и возвращает `401`).
+4. Проверка: `GET …/functions/v1/ckapi/api/health` → `200`, `db: true`.
+
+Функция добавляет CORS-заголовки для `https://rikkahatsune.github.io` и локальных
+`http://127.0.0.1:8000`, поэтому `connect-src` в CSP всех страниц содержит
+`https://pzkpzzfqdayumvvmmapi.supabase.co`.
 
 ## 6. Проверка после деплоя
 
